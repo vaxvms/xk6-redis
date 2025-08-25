@@ -733,6 +733,45 @@ func TestClientMget(t *testing.T) {
 	}, rs.GotCommands())
 }
 
+func TestClientMset(t *testing.T) {
+	t.Parallel()
+
+	ts := newTestSetup(t)
+	rs := RunT(t)
+	rs.RegisterCommandHandler("MSET", func(c *Connection, args []string) {
+		if len(args) < 2 {
+			c.WriteError(errors.New("ERR unexpected number of arguments for 'MSET' command"))
+			return
+		}
+
+		c.WriteOK()
+	})
+
+	gotScriptErr := ts.runtime.EventLoop.Start(func() error {
+		_, err := ts.rt.RunString(fmt.Sprintf(`
+			const redis = new Client('redis://%s');
+
+			redis.mset("key1", "value1", "key2", "value2")
+				.then(
+					res => {
+						if (res !== "OK") {
+							throw 'unexpected value for mset result: ' + res
+						}
+					}
+				)
+		`, rs.Addr()))
+
+		return err
+	})
+
+	assert.NoError(t, gotScriptErr)
+	assert.Equal(t, 1, rs.HandledCommandsCount())
+	assert.Equal(t, [][]string{
+		{"HELLO", "2"},
+		{"MSET", "key1", "value1", "key2", "value2"},
+	}, rs.GotCommands())
+}
+
 func TestClientExpire(t *testing.T) {
 	t.Parallel()
 

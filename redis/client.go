@@ -325,6 +325,28 @@ func (c *Client) Mget(keys ...string) *sobek.Promise {
 	return promise
 }
 
+// Mset returns the values associated with the specified keys.
+func (c *Client) Mset(values ...interface{}) *sobek.Promise {
+	promise, resolve, reject := promises.New(c.vu)
+
+	if err := c.connect(); err != nil {
+		reject(err)
+		return promise
+	}
+
+	go func() {
+		values, err := c.redisClient.MSet(c.vu.Context(), values...).Result()
+		if err != nil {
+			reject(err)
+			return
+		}
+
+		resolve(values)
+	}()
+
+	return promise
+}
+
 // Expire sets a timeout on key, after which the key will automatically
 // be deleted.
 // Note that calling Expire with a non-positive timeout will result in
